@@ -27,14 +27,23 @@ enum LEDMode {
 
 volatile LEDMode ledMode = LED_AUTO_CYCLE;
 RGB currentColor = { 255, 0, 0 };
+RGB defaultSolidColor = { 255, 0, 0 };
 
 int LEDCyclePhase = 0;
 int LEDCycleStep = 0;
 unsigned long lastLEDStepMs = 0;
 
 volatile bool buzzerOn = true;
-int desiredBuzzerFreq = 262;
+int defaultBuzzerFreq = 262;
+int desiredBuzzerFreq = defaultBuzzerFreq;
+int alertBuzzerFreq = 4000;
 int currentBuzzerFreq = 0;
+
+unsigned int ALERT_LENGTH_MS = 10000;
+bool inAlert = false;
+unsigned long alertStartMsTimestamp = 0;
+
+const char* defaultMessage = "ESP32 Important Notifier";
 
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -56,6 +65,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     <label>
       <input type="text" id="customAlertTextInput" maxlength="47" placeholder="Enter alert text">
       <button onclick="sendAlert()">Send Alert</button>
+      <button onclick="fetch(`/alert?clear`)">Clear Alert</button>
     </label>
     <label>
       Buzzer
@@ -105,21 +115,23 @@ void setup() {
   pinMode(BLUE_PIN, OUTPUT);
   pinMode(PASSIVE_BUZZER_PIN, OUTPUT);
 
-  Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL); // SDA = 33, SCL = 32
+  Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);  // SDA = 33, SCL = 32
   Wire.setClock(100000);
   u8g2.begin();
   u8g2.setContrast(255);
   u8g2.setFontPosTop();
 
-  putText("ESP32 Important Notifier");
+  putText(defaultMessage);
 
-  tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
+  tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
+  currentBuzzerFreq = desiredBuzzerFreq;
+
   setColor(currentColor);
 
   WiFi.begin(ssid, password);
   WiFi.setSleep(false);
   while (WiFi.status() != WL_CONNECTED) {
-    delay (1000);
+    delay(1000);
     Serial.println("Connecting to WiFi...");
   }
 
@@ -130,35 +142,36 @@ void setup() {
   });
 
   server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest *request) {
-  if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
-    request->send(400, "text/plain", "Must include 'on', 'freq-hz', or both parameters to /buzzer call.");
-    return;
-  }
-
-  if (request->hasParam("on")) {
-    String val = request->getParam("on")->value();
-    buzzerOn = (val == "1" || val == "true" || val == "on");
-
-    if (buzzerOn) {
-      tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
-      currentBuzzerFreq = desiredBuzzerFreq;
-    } else {
-      noTone(PASSIVE_BUZZER_PIN);
-    }
-  }
-
-  if (request->hasParam("freq-hz")) {
-    int f = request->getParam("freq-hz")->value().toInt();
-    if (f >= 0 && f <= 5000) {
-      desiredBuzzerFreq = f;
-    } else {
-      request->send(400, "text/plain", "freq-hz parameter must be between 0 and 5000.");
+    if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
+      request->send(400, "text/plain", "Must include 'on', 'freq-hz', or both parameters to /buzzer call.");
       return;
     }
-  }
 
-  request->send(200, "text/plain", "Success");
-});
+    if (request->hasParam("on")) {
+      String val = request->getParam("on")->value();
+      buzzerOn = (val == "1" || val == "true" || val == "on");
+
+      if (buzzerOn) {
+        tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
+        currentBuzzerFreq = desiredBuzzerFreq;
+      } else {
+        noTone(PASSIVE_BUZZER_PIN);
+      }
+    }
+
+    if (request->hasParam("freq-hz")) {
+      int f = request->getParam("freq-hz")->value().toInt();
+      if (f >= 0 && f <= 5000) {
+        desiredBuzzerFreq = f;
+        defaultBuzzerFreq = f;
+      } else {
+        request->send(400, "text/plain", "freq-hz parameter must be between 0 and 5000.");
+        return;
+      }
+    }
+
+    request->send(200, "text/plain", "Success");
+  });
 
   server.on("/set-LED-mode", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (!request->hasParam("mode")) {
@@ -183,40 +196,74 @@ void setup() {
   });
 
   server.on("/set-LED-color", HTTP_GET, [](AsyncWebServerRequest *request) {
-  if (!request->hasParam("r") || !request->hasParam("g") || !request->hasParam("b")) {
-    request->send(400, "text/plain", "Missing required parameters. Required parameters are: r, g, b (all 0 - 255).");
-    return;
-  }
-  currentColor = {
-    (uint8_t)constrain(request->getParam("r")->value().toInt(), 0, 255),
-    (uint8_t)constrain(request->getParam("g")->value().toInt(), 0, 255),
-    (uint8_t)constrain(request->getParam("b")->value().toInt(), 0, 255)
-  };
+    if (!request->hasParam("r") || !request->hasParam("g") || !request->hasParam("b")) {
+      request->send(400, "text/plain", "Missing required parameters. Required parameters are: r, g, b (all 0 - 255).");
+      return;
+    }
+    RGB c = {
+      (uint8_t)constrain(request->getParam("r")->value().toInt(), 0, 255),
+      (uint8_t)constrain(request->getParam("g")->value().toInt(), 0, 255),
+      (uint8_t)constrain(request->getParam("b")->value().toInt(), 0, 255)
+    };
 
-  ledMode = LED_SOLID;
+    currentColor = c;
+    defaultSolidColor = c;
 
-  request->send(200, "text/plain", "Success");
-});
+    ledMode = LED_SOLID;
+
+    request->send(200, "text/plain", "Success");
+  });
 
   server.on("/alert", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!request->hasParam("msg")) {
-      request->send(400, "text/plain", "Missing required parameters. Required parameters are: msg.");
+    if (!request->hasParam("msg") && !request->hasParam("clear")) {
+      request->send(400, "text/plain", "Missing required parameter. Required parameters include: msg, and clear.");
       return;
     }
 
-    String msg = request->getParam("msg")->value();
-    putText(msg.c_str());
+    if (request->hasParam("msg")) {
+      String msg = request->getParam("msg")->value();
+      putText(msg.c_str());
+
+      inAlert = true;
+      alertStartMsTimestamp = millis();
+    }
+
+    if (request->hasParam("clear")) {
+      inAlert = false;
+      desiredBuzzerFreq = defaultBuzzerFreq;
+      putText(defaultMessage);
+    }
+
     request->send(200, "text/plain", "Success");
   });
 
   server.begin();
 }
 
+void handleAlertTiming() {
+  if (!inAlert) return;
+
+  unsigned long now = millis();
+  if (now - alertStartMsTimestamp >= ALERT_LENGTH_MS) {
+    inAlert = false;
+    desiredBuzzerFreq = defaultBuzzerFreq;
+  }
+
+  return;
+}
+
 void updateLEDColors() {
+  if (inAlert) {
+    currentColor = { 255, 0, 0 };
+    setColor(currentColor);
+    return;
+  }
+
+
   if (ledMode == LED_OFF) {
-    currentColor = {0, 0, 0};
+    currentColor = { 0, 0, 0 };
   } else if (ledMode == LED_SOLID) {
-    // Keep current color
+    currentColor = defaultSolidColor;
   } else {
     // LED_AUTO_CYCLE enum
     unsigned long now = millis();
@@ -242,6 +289,13 @@ void updateLEDColors() {
 }
 
 void updateBuzzerTone() {
+  if (inAlert) {
+    tone(PASSIVE_BUZZER_PIN, alertBuzzerFreq);
+    currentBuzzerFreq = alertBuzzerFreq;
+    return;
+  }
+
+
   if (!buzzerOn) {
     noTone(PASSIVE_BUZZER_PIN);
     return;
@@ -253,16 +307,16 @@ void updateBuzzerTone() {
   currentBuzzerFreq = desiredBuzzerFreq;
 }
 
-void putText(const char* text) {
+void putText(const char *text) {
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_helvB12_tr);
-  
+
   int x = 0;
   int y = 0;
   int lineH = u8g2.getMaxCharHeight() + 2;
   int maxW = u8g2.getDisplayWidth();
   int maxH = u8g2.getDisplayHeight();
-  char ch[2] = {0, 0};
+  char ch[2] = { 0, 0 };
 
   for (int i = 0; text[i] != '\0'; ++i) {
     if (text[i] == '\n') {
@@ -289,6 +343,7 @@ void putText(const char* text) {
 }
 
 void loop() {
+  handleAlertTiming();
   updateLEDColors();
   updateBuzzerTone();
 }
