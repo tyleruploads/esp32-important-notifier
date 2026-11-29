@@ -37,7 +37,7 @@ int desiredBuzzerFreq = 262;
 int currentBuzzerFreq = 0;
 
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
-<!DOCTYPE html>The
+<!DOCTYPE html>
 <html>
   <body>
     <h2>ESP32 Important Notifier</h2>
