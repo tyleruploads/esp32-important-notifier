@@ -1,11 +1,11 @@
 #include <WiFi.h>
+#include <Wire.h>
 #include <ESPAsyncWebServer.h>
+#include <U8g2lib.h>
+#include "pins.h"
 
-const int RED_PIN = 25;
-const int GREEN_PIN = 26;
-const int BLUE_PIN = 27;
-
-const int PASSIVE_BUZZER_PIN = 13;
+// Full-buffer 128x64 I2C constructor
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
 
 const int COLOR_SLEEP_MS = 10;
 
@@ -36,7 +36,7 @@ volatile bool buzzerOn = true;
 int buzzerFreq = 262;
 
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
-<!DOCTYPE html>
+<!DOCTYPE html>The
 <html>
   <body>
     <h2>ESP32 Important Notifier</h2>
@@ -52,12 +52,22 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
       LED Color (if applicable):
       <input type="color" id="rgbPicker" value="#ff0000" onchange="sendColor(this.value)">
     </label>
+    <label>
+      <input type="text" id="customAlertTextInput" maxlength="47" placeholder="Enter alert text">
+      <button onclick="sendAlert()">Send Alert</button>
+    </label>
     <button onclick="fetch('/buzzer?on=0')">Mute Buzzer</button>
     <button onclick="fetch('/buzzer?on=1')">Unmute Buzzer</button>
 
     <script>
       function sendLEDMode(mode) {
         fetch(`/set-LED-mode?mode=${mode}`);
+      }
+
+      function sendAlert() {
+        const raw = document.getElementById("customAlertTextInput").value;
+        const encoded = encodeURIComponent(raw);
+        fetch(`/alert?msg=${encoded}`);
       }
 
       function sendColor(hex) {
@@ -84,8 +94,15 @@ void setup() {
   pinMode(RED_PIN, OUTPUT);
   pinMode(GREEN_PIN, OUTPUT);
   pinMode(BLUE_PIN, OUTPUT);
-
   pinMode(PASSIVE_BUZZER_PIN, OUTPUT);
+
+  Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL); // SDA = 33, SCL = 32
+  Wire.setClock(100000);
+  u8g2.begin();
+  u8g2.setContrast(255);
+  u8g2.setFontPosTop();
+
+  putText("ESP32 Important Notifier");
 
   tone(PASSIVE_BUZZER_PIN, buzzerFreq);
   setColor(currentColor);
@@ -159,6 +176,17 @@ void setup() {
   request->send(200, "text/plain", "Success");
 });
 
+  server.on("/alert", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (!request->hasParam("msg")) {
+      request->send(400, "text/plain", "Missing required parameters. Required parameters are: msg.");
+      return;
+    }
+
+    String msg = request->getParam("msg")->value();
+    putText(msg.c_str());
+    request->send(200, "text/plain", "Success");
+  });
+
   server.begin();
 }
 
@@ -197,6 +225,41 @@ void updateBuzzerTone() {
     return;
   }
   tone(PASSIVE_BUZZER_PIN, buzzerFreq);
+}
+
+void putText(const char* text) {
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_helvB12_tr);
+  
+  int x = 0;
+  int y = 0;
+  int lineH = u8g2.getMaxCharHeight() + 2;
+  int maxW = u8g2.getDisplayWidth();
+  int maxH = u8g2.getDisplayHeight();
+  char ch[2] = {0, 0};
+
+  for (int i = 0; text[i] != '\0'; ++i) {
+    if (text[i] == '\n') {
+      x = 0;
+      y += lineH;
+      if (y + lineH > maxH) break;
+      continue;
+    }
+
+    ch[0] = text[i];
+    int w = u8g2.getUTF8Width(ch);
+
+    if (x + w > maxW) {
+      x = 0;
+      y += lineH;
+      if (y + lineH > maxH) break;
+    }
+
+    u8g2.drawUTF8(x, y, ch);
+    x += w;
+  }
+
+  u8g2.sendBuffer();
 }
 
 void loop() {
