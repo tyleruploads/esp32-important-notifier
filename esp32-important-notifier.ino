@@ -89,14 +89,6 @@ void setup() {
 
   Serial.println(WiFi.localIP());
 
-  server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!LittleFS.exists("/index.html")) {
-      request->send(404, "text/plain", "/index.html missing from LittleFS");
-      return;
-    }
-    request->send(LittleFS, "/index.html", "text/html");
-  });
-
   server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
       request->send(400, "text/plain", "Must include 'on', 'freq-hz', or both parameters to /buzzer call.");
@@ -192,6 +184,8 @@ void setup() {
 
     request->send(200, "text/plain", "Success");
   });
+
+  server.serveStatic("/", LittleFS, "/").setDefaultFile("index.html");
 
   server.onNotFound([](AsyncWebServerRequest *request) {
     request->send(404, "text/plain", "The page you requested has not been found.");
