@@ -33,7 +33,8 @@ int LEDCycleStep = 0;
 unsigned long lastLEDStepMs = 0;
 
 volatile bool buzzerOn = true;
-int buzzerFreq = 262;
+int desiredBuzzerFreq = 262;
+int currentBuzzerFreq = 0;
 
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>The
@@ -104,7 +105,7 @@ void setup() {
 
   putText("ESP32 Important Notifier");
 
-  tone(PASSIVE_BUZZER_PIN, buzzerFreq);
+  tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
   setColor(currentColor);
 
   WiFi.begin(ssid, password);
@@ -130,7 +131,8 @@ void setup() {
     buzzerOn = (val == "1" || val == "true" || val == "on");
 
     if (buzzerOn) {
-      tone(PASSIVE_BUZZER_PIN, buzzerFreq);
+      tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
+      currentBuzzerFreq = desiredBuzzerFreq;
     } else {
       noTone(PASSIVE_BUZZER_PIN);
     }
@@ -224,7 +226,11 @@ void updateBuzzerTone() {
     noTone(PASSIVE_BUZZER_PIN);
     return;
   }
-  tone(PASSIVE_BUZZER_PIN, buzzerFreq);
+
+  if (desiredBuzzerFreq == currentBuzzerFreq) return;
+
+  tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
+  currentBuzzerFreq = desiredBuzzerFreq;
 }
 
 void putText(const char* text) {
