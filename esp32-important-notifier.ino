@@ -57,8 +57,12 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
       <input type="text" id="customAlertTextInput" maxlength="47" placeholder="Enter alert text">
       <button onclick="sendAlert()">Send Alert</button>
     </label>
-    <button onclick="fetch('/buzzer?on=0')">Mute Buzzer</button>
-    <button onclick="fetch('/buzzer?on=1')">Unmute Buzzer</button>
+    <label>
+      Buzzer
+      <input type="number" id="buzzerFreqInput" min="0" max="5000" onchange="sendBuzzerFreq(this.value)" placeholder="Freq">
+      <button onclick="fetch('/buzzer?on=0')">Mute</button>
+      <button onclick="fetch('/buzzer?on=1')">Unmute</button>
+    </label>
 
     <script>
       function sendLEDMode(mode) {
@@ -77,6 +81,10 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
         const b = parseInt(hex.slice(5, 7), 16);
         document.getElementById('ledModeSelect').value = 'LED_SOLID';
         fetch(`/set-LED-color?r=${r}&g=${g}&b=${b}`);
+      }
+
+      function sendBuzzerFreq(freq) {
+        fetch(`/buzzer?freq-hz=${freq}`);
       }
     </script>
   </body>
@@ -122,11 +130,12 @@ void setup() {
   });
 
   server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!request->hasParam("on")) {
-      request->send(400, "text/plain", "Missing required parameters. Required parameters are: on (true or false).");
-      return;
-    }
+  if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
+    request->send(400, "text/plain", "Must include 'on', 'freq-hz', or both parameters to /buzzer call.");
+    return;
+  }
 
+  if (request->hasParam("on")) {
     String val = request->getParam("on")->value();
     buzzerOn = (val == "1" || val == "true" || val == "on");
 
@@ -136,9 +145,20 @@ void setup() {
     } else {
       noTone(PASSIVE_BUZZER_PIN);
     }
+  }
 
-    request->send(200, "text/plain", "Success");
-  });
+  if (request->hasParam("freq-hz")) {
+    int f = request->getParam("freq-hz")->value().toInt();
+    if (f >= 0 && f <= 5000) {
+      desiredBuzzerFreq = f;
+    } else {
+      request->send(400, "text/plain", "freq-hz parameter must be between 0 and 5000.");
+      return;
+    }
+  }
+
+  request->send(200, "text/plain", "Success");
+});
 
   server.on("/set-LED-mode", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (!request->hasParam("mode")) {
