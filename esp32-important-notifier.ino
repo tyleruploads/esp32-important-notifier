@@ -1,6 +1,7 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <ESPAsyncWebServer.h>
+#include <LittleFS.h>
 #include <U8g2lib.h>
 #include "pins.h"
 
@@ -43,63 +44,7 @@ unsigned int ALERT_LENGTH_MS = 10000;
 bool inAlert = false;
 unsigned long alertStartMsTimestamp = 0;
 
-const char* defaultMessage = "ESP32 Important Notifier";
-
-const char INDEX_HTML[] PROGMEM = R"rawliteral(
-<!DOCTYPE html>
-<html>
-  <body>
-    <h2>ESP32 Important Notifier</h2>
-    <label>
-      LED Mode:
-      <select id="ledModeSelect" onchange="sendLEDMode(this.value)">
-        <option value="LED_AUTO_CYCLE">Automatic Cycle</option>
-        <option value="LED_SOLID">Solid Color</option>
-        <option value="LED_OFF">Off</option>
-      </select>
-    </label>
-    <label>
-      LED Color (if applicable):
-      <input type="color" id="rgbPicker" value="#ff0000" onchange="sendColor(this.value)">
-    </label>
-    <label>
-      <input type="text" id="customAlertTextInput" maxlength="47" placeholder="Enter alert text">
-      <button onclick="sendAlert()">Send Alert</button>
-      <button onclick="fetch(`/alert?clear`)">Clear Alert</button>
-    </label>
-    <label>
-      Buzzer
-      <input type="number" id="buzzerFreqInput" min="0" max="5000" onchange="sendBuzzerFreq(this.value)" placeholder="Freq">
-      <button onclick="fetch('/buzzer?on=0')">Mute</button>
-      <button onclick="fetch('/buzzer?on=1')">Unmute</button>
-    </label>
-
-    <script>
-      function sendLEDMode(mode) {
-        fetch(`/set-LED-mode?mode=${mode}`);
-      }
-
-      function sendAlert() {
-        const raw = document.getElementById("customAlertTextInput").value;
-        const encoded = encodeURIComponent(raw);
-        fetch(`/alert?msg=${encoded}`);
-      }
-
-      function sendColor(hex) {
-        const r = parseInt(hex.slice(1, 3), 16);
-        const g = parseInt(hex.slice(3, 5), 16);
-        const b = parseInt(hex.slice(5, 7), 16);
-        document.getElementById('ledModeSelect').value = 'LED_SOLID';
-        fetch(`/set-LED-color?r=${r}&g=${g}&b=${b}`);
-      }
-
-      function sendBuzzerFreq(freq) {
-        fetch(`/buzzer?freq-hz=${freq}`);
-      }
-    </script>
-  </body>
-</html>
-)rawliteral";
+const char *defaultMessage = "ESP32 Important Notifier";
 
 void setColor(RGB c) {
   analogWrite(RED_PIN, 255 - c.red);
@@ -128,6 +73,13 @@ void setup() {
 
   setColor(currentColor);
 
+  if (!LittleFS.begin(true)) {
+    Serial.println("LittleFS mount failed");
+    return;
+  }
+  Serial.println("LittleFS Mounted");
+  Serial.println(LittleFS.exists("/index.html") ? "/index.html found" : "/index.html missing");
+
   WiFi.begin(ssid, password);
   WiFi.setSleep(false);
   while (WiFi.status() != WL_CONNECTED) {
@@ -138,7 +90,11 @@ void setup() {
   Serial.println(WiFi.localIP());
 
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/html", INDEX_HTML);
+    if (!LittleFS.exists("/index.html")) {
+      request->send(404, "text/plain", "/index.html missing from LittleFS");
+      return;
+    }
+    request->send(LittleFS, "/index.html", "text/html");
   });
 
   server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -235,6 +191,10 @@ void setup() {
     }
 
     request->send(200, "text/plain", "Success");
+  });
+
+  server.onNotFound([](AsyncWebServerRequest *request) {
+    request->send(404, "text/plain", "The page you requested has not been found.");
   });
 
   server.begin();
