@@ -121,43 +121,59 @@ void setup() {
     request->send(200, "text/plain", "Success");
   });
 
-  server.on("/set-LED-mode", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!request->hasParam("mode")) {
-      request->send(400, "text/plain", "Missing required parameters. Required parameters are: mode.");
+  server.on("/led", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (!request->hasParam("mode") && !request->hasParam("color")) {
+      request->send(400, "text/plain", "At least one of the following parameters are required: 'mode', and 'color.' Neither have been recieved.");
       return;
     }
 
-    String val = request->getParam("mode")->value();
+    if (request->hasParam("color")) {
+      String hexStr = request->getParam("color")->value();
+      if (hexStr.startsWith("#")) {
+        hexStr.remove(0, 1);
+      }
 
-    if (val == "LED_AUTO_CYCLE") {
-      ledMode = LED_AUTO_CYCLE;
-    } else if (val == "LED_SOLID") {
+      if (hexStr.length() != 6) {
+        request->send(400, "text/plain", "Invalid value for 'color' parameter: must be a 6-character hex code");
+        return;
+      }
+
+      const char* str = hexStr.c_str();
+      char* endptr = nullptr;
+
+      long number = strtol(str, &endptr, 16);
+
+      if (*endptr != '\0' || endptr != str + 6 || str[0] == '-' || str[0] == '+') {
+        request->send(400, "text/plain", "Invalid value for 'color' parameter: must not contain non-hex characters");
+        return;
+      }
+
+      RGB c = {
+        (uint8_t)((number >> 16) & 0xFF),
+        (uint8_t)((number >> 8) & 0xFF),
+        (uint8_t)(number & 0xFF)
+      };
+
+      currentColor = c;
+      defaultSolidColor = c;
+
       ledMode = LED_SOLID;
-    } else if (val == "LED_OFF") {
-      ledMode = LED_OFF;
-    } else {
-      request->send(400, "text/plain", "Invalid value for parameter mode: " + val + ". Supported values are: LED_AUTO_CYCLE, LED_SOLID, and LED_OFF.");
-      return;
     }
 
-    request->send(200, "text/plain", "Success");
-  });
+    if (request->hasParam("mode")) {
+      String val = request->getParam("mode")->value();
 
-  server.on("/set-LED-color", HTTP_GET, [](AsyncWebServerRequest *request) {
-    if (!request->hasParam("r") || !request->hasParam("g") || !request->hasParam("b")) {
-      request->send(400, "text/plain", "Missing required parameters. Required parameters are: r, g, b (all 0 - 255).");
-      return;
+      if (val == "LED_AUTO_CYCLE") {
+      ledMode = LED_AUTO_CYCLE;
+      } else if (val == "LED_SOLID") {
+        ledMode = LED_SOLID;
+      } else if (val == "LED_OFF") {
+        ledMode = LED_OFF;
+      } else {
+        request->send(400, "text/plain", "Invalid value for parameter mode: " + val + ". Supported values are: LED_AUTO_CYCLE, LED_SOLID, and LED_OFF.");
+        return;
+      }
     }
-    RGB c = {
-      (uint8_t)constrain(request->getParam("r")->value().toInt(), 0, 255),
-      (uint8_t)constrain(request->getParam("g")->value().toInt(), 0, 255),
-      (uint8_t)constrain(request->getParam("b")->value().toInt(), 0, 255)
-    };
-
-    currentColor = c;
-    defaultSolidColor = c;
-
-    ledMode = LED_SOLID;
 
     request->send(200, "text/plain", "Success");
   });

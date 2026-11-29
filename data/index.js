@@ -1,5 +1,5 @@
 function sendLEDMode(mode) {
-  fetch(`/set-LED-mode?mode=${mode}`);
+  fetch(`/led?mode=${mode}`);
 }
 
 function sendAlert() {
@@ -9,11 +9,8 @@ function sendAlert() {
 }
 
 function sendColor(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
   document.getElementById("ledModeSelect").value = "LED_SOLID";
-  fetch(`/set-LED-color?r=${r}&g=${g}&b=${b}`);
+  fetch(`/led?color=${hex.slice(1)}`);
 }
 
 function sendBuzzerFreq(freq) {
