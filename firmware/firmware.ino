@@ -224,10 +224,10 @@ void handleAlertTiming() {
 
   unsigned long now = millis();
   if (now - alertStartMsTimestamp >= ALERT_LENGTH_MS) {
-    inAlert = false;
+      inAlert = false;
       desiredBuzzerFreq = defaultBuzzerFreq;
-      tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
       currentBuzzerFreq = desiredBuzzerFreq;
+      tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
       putText(defaultMessage);
   }
 }
