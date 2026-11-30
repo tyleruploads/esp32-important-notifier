@@ -1,1 +1,22 @@
 secrets.inc
+
+# KiCad
+/hardware/esp32-important-notifier-backups/
+*.000
+*.bak
+*.bck
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*-backups
+*.sch-bak
+*~
+*.lck
+_autosave-*
+*.tmp
+*-save.pro
+*-save.kicad_pcb
+fp-info-cache
+*.net
+*.dsn
+*.ses
+rescue-backup/
