@@ -1,5 +1,8 @@
 # ESP32 Important Notifier
 
+ESP32 Carrier Board Schematic:
+![Schematic](docs/schematic.svg)
+
 ## Contributing
 
 Contributions are what make open-source projects important. All contributions are highly appreciated.
