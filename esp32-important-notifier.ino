@@ -44,6 +44,12 @@ unsigned int ALERT_LENGTH_MS = 10000;
 bool inAlert = false;
 unsigned long alertStartMsTimestamp = 0;
 
+int lastButtonState = HIGH;
+int debouncedButtonState = HIGH;
+bool buttonWasPressed = false;
+const unsigned long BUTTON_DEBOUNCE_MS = 1000;
+unsigned long lastButtonDebounceMs = 0;
+
 const char *defaultMessage = "ESP32 Important Notifier";
 
 void setColor(RGB c) {
@@ -58,6 +64,7 @@ void setup() {
   pinMode(RED_PIN, OUTPUT);
   pinMode(GREEN_PIN, OUTPUT);
   pinMode(BLUE_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
   pinMode(PASSIVE_BUZZER_PIN, OUTPUT);
 
   Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);  // SDA = 33, SCL = 32
@@ -195,6 +202,8 @@ void setup() {
     if (request->hasParam("clear")) {
       inAlert = false;
       desiredBuzzerFreq = defaultBuzzerFreq;
+      currentBuzzerFreq = desiredBuzzerFreq;
+      tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
       putText(defaultMessage);
     }
 
@@ -216,10 +225,11 @@ void handleAlertTiming() {
   unsigned long now = millis();
   if (now - alertStartMsTimestamp >= ALERT_LENGTH_MS) {
     inAlert = false;
-    desiredBuzzerFreq = defaultBuzzerFreq;
+      desiredBuzzerFreq = defaultBuzzerFreq;
+      tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
+      currentBuzzerFreq = desiredBuzzerFreq;
+      putText(defaultMessage);
   }
-
-  return;
 }
 
 void updateLEDColors() {
@@ -277,6 +287,39 @@ void updateBuzzerTone() {
   currentBuzzerFreq = desiredBuzzerFreq;
 }
 
+void handleInputButton() {
+  int currentState = digitalRead(BUTTON_PIN);
+
+  if (millis() < 5000) {
+    lastButtonState = currentState;
+    lastButtonDebounceMs = millis();
+    return;
+  }
+
+  if (currentState != lastButtonState) lastButtonDebounceMs = millis();
+
+  if ((millis() - lastButtonDebounceMs) >= BUTTON_DEBOUNCE_MS) {
+    if (currentState != debouncedButtonState) {
+      debouncedButtonState = currentState;
+
+      if (debouncedButtonState == LOW) {
+        Serial.println("Debounced button state has switched to LOW.");
+        buttonWasPressed = true;
+      } else if (debouncedButtonState == HIGH && buttonWasPressed) {
+        Serial.println("Debounced button state has switched to HIGH, and the button was pressed.");
+        buttonWasPressed = false;
+        inAlert = false;
+        desiredBuzzerFreq = defaultBuzzerFreq;
+        currentBuzzerFreq = desiredBuzzerFreq;
+        tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
+        putText(defaultMessage);
+      }
+    }
+  }
+
+  lastButtonState = currentState;
+}
+
 void putText(const char *text) {
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_helvB12_tr);
@@ -314,6 +357,7 @@ void putText(const char *text) {
 
 void loop() {
   handleAlertTiming();
+  handleInputButton();
   updateLEDColors();
   updateBuzzerTone();
 }
