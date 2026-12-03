@@ -145,8 +145,8 @@ void setup() {
         return;
       }
 
-      const char* str = hexStr.c_str();
-      char* endptr = nullptr;
+      const char *str = hexStr.c_str();
+      char *endptr = nullptr;
 
       long number = strtol(str, &endptr, 16);
 
@@ -171,7 +171,7 @@ void setup() {
       String val = request->getParam("mode")->value();
 
       if (val == "LED_AUTO_CYCLE") {
-      ledMode = LED_AUTO_CYCLE;
+        ledMode = LED_AUTO_CYCLE;
       } else if (val == "LED_SOLID") {
         ledMode = LED_SOLID;
       } else if (val == "LED_OFF") {
@@ -224,11 +224,11 @@ void handleAlertTiming() {
 
   unsigned long now = millis();
   if (now - alertStartMsTimestamp >= ALERT_LENGTH_MS) {
-      inAlert = false;
-      desiredBuzzerFreq = defaultBuzzerFreq;
-      currentBuzzerFreq = desiredBuzzerFreq;
-      tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
-      putText(defaultMessage);
+    inAlert = false;
+    desiredBuzzerFreq = defaultBuzzerFreq;
+    currentBuzzerFreq = desiredBuzzerFreq;
+    tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
+    putText(defaultMessage);
   }
 }
 

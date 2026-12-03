@@ -1911,7 +1911,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "SCK"
+	(text "SCL"
 		(exclude_from_sim no)
 		(at 174.752 115.824 0)
 		(effects
@@ -1951,14 +1951,14 @@
 		)
 		(uuid "c90a3002-c4c4-4c0c-bb09-124c62e4a738")
 	)
-	(text "Golden Morning GME12864-49 0.96 Inch 128x64 SSD1315\nWhite OLED Monochrome I2C/IIC Display Module"
+	(text "Golden Morning GME12864-11-12-13 0.96 Inch 128x64 SSD1306\n OLED Monochrome I2C/IIC Display Module"
 		(exclude_from_sim no)
 		(at 196.596 99.06 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(href "https://goldenmorninglcd.com/oled-display-module/0.96-inch-128x64-ssd1315-gme12864-49-50-51/")
+			(href "https://goldenmorninglcd.com/oled-display-module/0.96-inch-128x64-ssd1306-gme12864-11/")
 		)
 		(uuid "d3b456e8-4a93-41df-aac0-d9c86237ef2a")
 	)
