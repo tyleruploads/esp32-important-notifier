@@ -47,7 +47,7 @@ unsigned long alertStartMsTimestamp = 0;
 int lastButtonState = HIGH;
 int debouncedButtonState = HIGH;
 bool buttonWasPressed = false;
-const unsigned long BUTTON_DEBOUNCE_MS = 1000;
+const unsigned long BUTTON_DEBOUNCE_MS = 50;
 unsigned long lastButtonDebounceMs = 0;
 
 const char *defaultMessage = "ESP32 Important Notifier";
@@ -102,6 +102,19 @@ void setup() {
       return;
     }
 
+    if (request->hasParam("freq-hz")) {
+      String freqStr = request->getParam("freq-hz")->value();
+      int f = freqStr.toInt();
+
+      if (String(f) != freqStr || f < 0 || f > 5000) {
+        request->send(400, "text/plain", "freq-hz parameter must be a numeral between 0 and 5000 without a leading zero.");
+        return;
+      }
+
+      desiredBuzzerFreq = f;
+      defaultBuzzerFreq = f;
+    }
+
     if (request->hasParam("on")) {
       String val = request->getParam("on")->value();
       buzzerOn = (val == "1" || val == "true" || val == "on");
@@ -111,17 +124,6 @@ void setup() {
         currentBuzzerFreq = desiredBuzzerFreq;
       } else {
         noTone(PASSIVE_BUZZER_PIN);
-      }
-    }
-
-    if (request->hasParam("freq-hz")) {
-      int f = request->getParam("freq-hz")->value().toInt();
-      if (f >= 0 && f <= 5000) {
-        desiredBuzzerFreq = f;
-        defaultBuzzerFreq = f;
-      } else {
-        request->send(400, "text/plain", "freq-hz parameter must be between 0 and 5000.");
-        return;
       }
     }
 
@@ -270,6 +272,8 @@ void updateLEDColors() {
 
 void updateBuzzerTone() {
   if (inAlert) {
+    if (currentBuzzerFreq == alertBuzzerFreq) return;
+
     tone(PASSIVE_BUZZER_PIN, alertBuzzerFreq);
     currentBuzzerFreq = alertBuzzerFreq;
     return;
@@ -292,6 +296,7 @@ void handleInputButton() {
 
   if (millis() < 5000) {
     lastButtonState = currentState;
+    debouncedButtonState = currentState;
     lastButtonDebounceMs = millis();
     return;
   }
