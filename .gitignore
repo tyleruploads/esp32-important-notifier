@@ -1,4 +1,4 @@
-secrets.inc
+config.inc
 
 # KiCad
 /hardware/esp32-important-notifier-backups/

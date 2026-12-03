@@ -4,6 +4,7 @@
 #include <LittleFS.h>
 #include <U8g2lib.h>
 #include "pins.h"
+#include "time.h"
 
 // Full-buffer 128x64 I2C constructor
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
@@ -16,7 +17,7 @@ struct RGB {
   uint8_t blue;
 };
 
-#include "secrets.inc"
+#include "config.inc"
 
 AsyncWebServer server(80);
 
@@ -41,7 +42,7 @@ int alertBuzzerFreq = 4000;
 int currentBuzzerFreq = 0;
 
 unsigned int ALERT_LENGTH_MS = 10000;
-bool inAlert = false;
+volatile bool inAlert = false;
 unsigned long alertStartMsTimestamp = 0;
 
 int lastButtonState = HIGH;
@@ -51,6 +52,11 @@ const unsigned long BUTTON_DEBOUNCE_MS = 50;
 unsigned long lastButtonDebounceMs = 0;
 
 const char *defaultMessage = "ESP32 Important Notifier";
+const String defaultMessageString = String(defaultMessage);
+
+String currentMessage = "";
+bool messagePending = false;
+String pendingMessage = "";
 
 void setColor(RGB c) {
   analogWrite(RED_PIN, 255 - c.red);
@@ -95,6 +101,14 @@ void setup() {
   }
 
   Serial.println(WiFi.localIP());
+
+  configTzTime(tzInfo, ntpServer);
+
+  struct tm timeinfo;
+  while (!getLocalTime(&timeinfo)) {
+    Serial.println("Waiting for NTP time syncronization to complete");
+    delay(500);
+  }
 
   server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
@@ -195,10 +209,12 @@ void setup() {
 
     if (request->hasParam("msg")) {
       String msg = request->getParam("msg")->value();
-      putText(msg.c_str());
 
       inAlert = true;
       alertStartMsTimestamp = millis();
+
+      messagePending = true;
+      pendingMessage = msg;
     }
 
     if (request->hasParam("clear")) {
@@ -206,7 +222,9 @@ void setup() {
       desiredBuzzerFreq = defaultBuzzerFreq;
       currentBuzzerFreq = desiredBuzzerFreq;
       tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
-      putText(defaultMessage);
+
+      messagePending = true;
+      pendingMessage = defaultMessage;
     }
 
     request->send(200, "text/plain", "Success");
@@ -219,6 +237,46 @@ void setup() {
   });
 
   server.begin();
+}
+
+const char *getFormattedTime() {
+  struct tm timeinfo;
+
+  if (!getLocalTime(&timeinfo)) {
+    return "Error: Time not syncronized";
+  }
+
+  static char timeString[12];
+  strftime(timeString, sizeof(timeString), "%I:%M %p", &timeinfo);
+
+  return timeString;
+}
+
+void updateClock() {
+  if (inAlert || messagePending) return;
+
+  const char *currentTime = getFormattedTime();
+
+  char clockStr[64];
+  snprintf(clockStr, sizeof(clockStr), "%s\n%s", defaultMessage, currentTime);
+
+  if (String(clockStr) == currentMessage) return;
+
+  if (String(currentTime).startsWith("Error")) {
+    putText(defaultMessage);
+    return;
+  }
+
+  putText(clockStr);
+  return;
+}
+
+void updateScreenMessage() {
+  if (!messagePending) return;
+
+  putText(pendingMessage.c_str());
+  messagePending = false;
+  currentMessage = pendingMessage;
 }
 
 void handleAlertTiming() {
@@ -357,12 +415,16 @@ void putText(const char *text) {
     x += w;
   }
 
+  currentMessage = text;
+
   u8g2.sendBuffer();
 }
 
 void loop() {
   handleAlertTiming();
   handleInputButton();
+  updateClock();
+  updateScreenMessage();
   updateLEDColors();
   updateBuzzerTone();
 }
