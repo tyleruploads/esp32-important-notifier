@@ -8,18 +8,19 @@ ESP32 Carrier Board Schematic:
 ## How To Set Up
 
 1. Assemble the device using [this schematic](docs/schematic.svg). It should use an ESP32 Dev Module, specifically with 30 pins. The tested example is on the ESP32-D0WD-V3 Carrier Board.
-2. Create a file at `/firmware/config.inc`, and insert this template into it:
-```cpp
+2. Create a file at `/firmware/data/config.cfg`, and insert this template into it:
+```ini
 // The WiFi Network must not be only 5GHz. It must support 2.4GHz.
 // If there is an issue with the WiFi, you won't know
-const char* ssid = "Your WIFI Name";
-const char* password = "Your WIFI Password";
+ssid=WiFi Name
+password=WiFi Password
+
 
 // These help the device syncronize the time to display a clock when it is idle
 // You can leave these defaults, or change them to conform with your locale better
 // This default is for the US Eastern Timezone, which works for most of the US and some of Canada
-const char* tzInfo = "EST5EDT,M3.2.0,M11.1.0";
-const char* ntpServer = "pool.ntp.org";
+tzInfo=EST5EDT,M3.2.0,M11.1.0
+ntpServer=pool.ntp.org
 ```
 3. Flash the firmware onto the device using the Arduino IDE. The sketch is at `/firmware`.
 4. Flash the LittleFS onto the device. The data is located at `/firmware/data`. It stores the code for the web server.
