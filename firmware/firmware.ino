@@ -191,6 +191,7 @@ void setup() {
         currentBuzzerFreq = desiredBuzzerFreq;
       } else {
         noTone(PASSIVE_BUZZER_PIN);
+        currentBuzzerFreq = 0;
       }
     }
 
@@ -395,6 +396,7 @@ void updateBuzzerTone() {
 
   if (!buzzerOn) {
     noTone(PASSIVE_BUZZER_PIN);
+    currentBuzzerFreq = 0;
     return;
   }
 
