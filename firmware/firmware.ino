@@ -74,7 +74,9 @@ std::map<std::string, std::string> getConfigMap() {
     return {};
   }
 
-  std::string content = file.readString().c_str();
+  String rawConfig = file.readString();
+  file.close();
+  std::string content(rawConfig.c_str());
   std::map<std::string, std::string> parseConfig;
 
   char* cLine = strtok(content.data(), "\n");
