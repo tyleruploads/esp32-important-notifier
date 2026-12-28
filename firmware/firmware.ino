@@ -75,7 +75,7 @@ std::map<std::string, std::string> getConfigMap() {
   }
 
   std::string content = file.readString().c_str();
-  std::map<std::string, std::string> config;
+  std::map<std::string, std::string> parseConfig;
 
   char* cLine = strtok(content.data(), "\n");
   while (cLine != nullptr) {
@@ -95,20 +95,19 @@ std::map<std::string, std::string> getConfigMap() {
       continue;
     };
 
-    config.insert({line.substr(0, sep), line.substr(sep + 1)});
+    parseConfig.insert({line.substr(0, sep), line.substr(sep + 1)});
 
     cLine = strtok(NULL, "\n");
-    continue;
   }
 
-  if (!config.contains("ssid") || !config.contains("password") || !config.contains("tzInfo") ||
-      !config.contains("ntpServer")) {
+  if (!parseConfig.contains("ssid") || !parseConfig.contains("password") ||
+      !parseConfig.contains("tzInfo") || !parseConfig.contains("ntpServer")) {
     Serial.println(
         "The configuration file is missing one or many of the following keys: 'ssid', 'password', "
         "'tzInfo', 'ntpServer'");
   }
 
-  return config;
+  return parseConfig;
 }
 
 void setup() {
