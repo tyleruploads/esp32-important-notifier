@@ -1,13 +1,15 @@
-#include <WiFi.h>
-#include <string>
-#include <map>
-#include <cctype>
-#include <Wire.h>
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
 #include <U8g2lib.h>
-#include "pins.h"
+#include <WiFi.h>
+#include <Wire.h>
 #include <time.h>
+
+#include <cctype>
+#include <map>
+#include <string>
+
+#include "pins.h"
 
 // Full-buffer 128x64 I2C constructor
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
@@ -22,15 +24,11 @@ struct RGB {
 
 AsyncWebServer server(80);
 
-enum LEDMode {
-  LED_AUTO_CYCLE,
-  LED_SOLID,
-  LED_OFF
-};
+enum LEDMode { LED_AUTO_CYCLE, LED_SOLID, LED_OFF };
 
 volatile LEDMode ledMode = LED_AUTO_CYCLE;
-RGB currentColor = { 255, 0, 0 };
-RGB defaultSolidColor = { 255, 0, 0 };
+RGB currentColor = {255, 0, 0};
+RGB defaultSolidColor = {255, 0, 0};
 
 int LEDCyclePhase = 0;
 int LEDCycleStep = 0;
@@ -52,7 +50,7 @@ bool buttonWasPressed = false;
 const unsigned long BUTTON_DEBOUNCE_MS = 50;
 unsigned long lastButtonDebounceMs = 0;
 
-const char *defaultMessage = "ESP32 Important Notifier";
+const char* defaultMessage = "ESP32 Important Notifier";
 const String defaultMessageString = String(defaultMessage);
 
 String currentMessage = "";
@@ -70,7 +68,9 @@ void setColor(RGB c) {
 std::map<std::string, std::string> getConfigMap() {
   File file = LittleFS.open("/config.cfg", "r");
   if (!file || file.isDirectory()) {
-    Serial.println("Failed to open config.cfg in LittleFS, which contains WiFi and time syncronization information");
+    Serial.println(
+        "Failed to open config.cfg in LittleFS, which contains WiFi and time syncronization "
+        "information");
     return {};
   }
 
@@ -101,8 +101,11 @@ std::map<std::string, std::string> getConfigMap() {
     continue;
   }
 
-  if (!config.contains("ssid") || !config.contains("password") || !config.contains("tzInfo") || !config.contains("ntpServer")) {
-    Serial.println("The configuration file is missing one or many of the following keys: 'ssid', 'password', 'tzInfo', 'ntpServer'");
+  if (!config.contains("ssid") || !config.contains("password") || !config.contains("tzInfo") ||
+      !config.contains("ntpServer")) {
+    Serial.println(
+        "The configuration file is missing one or many of the following keys: 'ssid', 'password', "
+        "'tzInfo', 'ntpServer'");
   }
 
   return config;
@@ -156,9 +159,10 @@ void setup() {
     delay(500);
   }
 
-  server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest *request) {
+  server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest* request) {
     if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
-      request->send(400, "text/plain", "Must include 'on', 'freq-hz', or both parameters to /buzzer call.");
+      request->send(400, "text/plain",
+                    "Must include 'on', 'freq-hz', or both parameters to /buzzer call.");
       return;
     }
 
@@ -167,7 +171,9 @@ void setup() {
       int f = freqStr.toInt();
 
       if (String(f) != freqStr || f < 0 || f > 5000) {
-        request->send(400, "text/plain", "freq-hz parameter must be a numeral between 0 and 5000 without a leading zero.");
+        request->send(
+            400, "text/plain",
+            "freq-hz parameter must be a numeral between 0 and 5000 without a leading zero.");
         return;
       }
 
@@ -190,9 +196,11 @@ void setup() {
     request->send(200, "text/plain", "Success");
   });
 
-  server.on("/led", HTTP_GET, [](AsyncWebServerRequest *request) {
+  server.on("/led", HTTP_GET, [](AsyncWebServerRequest* request) {
     if (!request->hasParam("mode") && !request->hasParam("color")) {
-      request->send(400, "text/plain", "At least one of the following parameters are required: 'mode', and 'color.' Neither have been recieved.");
+      request->send(400, "text/plain",
+                    "At least one of the following parameters are required: 'mode', and 'color.' "
+                    "Neither have been recieved.");
       return;
     }
 
@@ -203,25 +211,24 @@ void setup() {
       }
 
       if (hexStr.length() != 6) {
-        request->send(400, "text/plain", "Invalid value for 'color' parameter: must be a 6-character hex code");
+        request->send(400, "text/plain",
+                      "Invalid value for 'color' parameter: must be a 6-character hex code");
         return;
       }
 
-      const char *str = hexStr.c_str();
-      char *endptr = nullptr;
+      const char* str = hexStr.c_str();
+      char* endptr = nullptr;
 
       long number = strtol(str, &endptr, 16);
 
       if (*endptr != '\0' || endptr != str + 6 || str[0] == '-' || str[0] == '+') {
-        request->send(400, "text/plain", "Invalid value for 'color' parameter: must not contain non-hex characters");
+        request->send(400, "text/plain",
+                      "Invalid value for 'color' parameter: must not contain non-hex characters");
         return;
       }
 
-      RGB c = {
-        (uint8_t)((number >> 16) & 0xFF),
-        (uint8_t)((number >> 8) & 0xFF),
-        (uint8_t)(number & 0xFF)
-      };
+      RGB c = {(uint8_t)((number >> 16) & 0xFF), (uint8_t)((number >> 8) & 0xFF),
+               (uint8_t)(number & 0xFF)};
 
       currentColor = c;
       defaultSolidColor = c;
@@ -239,7 +246,9 @@ void setup() {
       } else if (val == "LED_OFF") {
         ledMode = LED_OFF;
       } else {
-        request->send(400, "text/plain", "Invalid value for parameter mode: " + val + ". Supported values are: LED_AUTO_CYCLE, LED_SOLID, and LED_OFF.");
+        request->send(400, "text/plain",
+                      "Invalid value for parameter mode: " + val +
+                          ". Supported values are: LED_AUTO_CYCLE, LED_SOLID, and LED_OFF.");
         return;
       }
     }
@@ -247,9 +256,10 @@ void setup() {
     request->send(200, "text/plain", "Success");
   });
 
-  server.on("/alert", HTTP_GET, [](AsyncWebServerRequest *request) {
+  server.on("/alert", HTTP_GET, [](AsyncWebServerRequest* request) {
     if (!request->hasParam("msg") && !request->hasParam("clear")) {
-      request->send(400, "text/plain", "Missing required parameter. Required parameters include: msg, and clear.");
+      request->send(400, "text/plain",
+                    "Missing required parameter. Required parameters include: msg, and clear.");
       return;
     }
 
@@ -278,14 +288,14 @@ void setup() {
 
   server.serveStatic("/", LittleFS, "/").setDefaultFile("index.html");
 
-  server.onNotFound([](AsyncWebServerRequest *request) {
+  server.onNotFound([](AsyncWebServerRequest* request) {
     request->send(404, "text/plain", "The page you requested has not been found.");
   });
 
   server.begin();
 }
 
-const char *getFormattedTime() {
+const char* getFormattedTime() {
   struct tm timeinfo;
 
   if (!getLocalTime(&timeinfo)) {
@@ -301,7 +311,7 @@ const char *getFormattedTime() {
 void updateClock() {
   if (inAlert || messagePending) return;
 
-  const char *currentTime = getFormattedTime();
+  const char* currentTime = getFormattedTime();
 
   char clockStr[64];
   snprintf(clockStr, sizeof(clockStr), "%s\n%s", defaultMessage, currentTime);
@@ -340,14 +350,13 @@ void handleAlertTiming() {
 
 void updateLEDColors() {
   if (inAlert) {
-    currentColor = { 255, 0, 0 };
+    currentColor = {255, 0, 0};
     setColor(currentColor);
     return;
   }
 
-
   if (ledMode == LED_OFF) {
-    currentColor = { 0, 0, 0 };
+    currentColor = {0, 0, 0};
   } else if (ledMode == LED_SOLID) {
     currentColor = defaultSolidColor;
   } else {
@@ -357,11 +366,11 @@ void updateLEDColors() {
     lastLEDStepMs = now;
 
     if (LEDCyclePhase == 0) {
-      currentColor = { (uint8_t)(255 - LEDCycleStep), (uint8_t)(LEDCycleStep), 0 };
+      currentColor = {(uint8_t)(255 - LEDCycleStep), (uint8_t)(LEDCycleStep), 0};
     } else if (LEDCyclePhase == 1) {
-      currentColor = { 0, (uint8_t)(255 - LEDCycleStep), (uint8_t)(LEDCycleStep) };
+      currentColor = {0, (uint8_t)(255 - LEDCycleStep), (uint8_t)(LEDCycleStep)};
     } else {
-      currentColor = { (uint8_t)(LEDCycleStep), 0, (uint8_t)(255 - LEDCycleStep) };
+      currentColor = {(uint8_t)(LEDCycleStep), 0, (uint8_t)(255 - LEDCycleStep)};
     }
 
     ++LEDCycleStep;
@@ -382,7 +391,6 @@ void updateBuzzerTone() {
     currentBuzzerFreq = alertBuzzerFreq;
     return;
   }
-
 
   if (!buzzerOn) {
     noTone(PASSIVE_BUZZER_PIN);
@@ -429,7 +437,7 @@ void handleInputButton() {
   lastButtonState = currentState;
 }
 
-void putText(const char *text) {
+void putText(const char* text) {
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_helvB12_tr);
 
@@ -438,7 +446,7 @@ void putText(const char *text) {
   int lineH = u8g2.getMaxCharHeight() + 2;
   int maxW = u8g2.getDisplayWidth();
   int maxH = u8g2.getDisplayHeight();
-  char ch[2] = { 0, 0 };
+  char ch[2] = {0, 0};
 
   for (int i = 0; text[i] != '\0'; ++i) {
     if (text[i] == '\n') {
