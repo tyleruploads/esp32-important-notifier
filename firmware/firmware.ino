@@ -426,18 +426,21 @@ void handleInputButton() {
         Serial.println("Debounced button state has switched to LOW.");
         buttonWasPressed = true;
       } else if (debouncedButtonState == HIGH && buttonWasPressed) {
-        Serial.println("Debounced button state has switched to HIGH, and the button was pressed.");
-        buttonWasPressed = false;
-        inAlert = false;
-        desiredBuzzerFreq = defaultBuzzerFreq;
-        currentBuzzerFreq = desiredBuzzerFreq;
-        tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
-        putText(defaultMessage);
+        if (inAlert) {
+          Serial.println(
+              "Debounced button state has switched to HIGH, and the button was pressed.");
+          buttonWasPressed = false;
+          inAlert = false;
+          desiredBuzzerFreq = defaultBuzzerFreq;
+          currentBuzzerFreq = desiredBuzzerFreq;
+          tone(PASSIVE_BUZZER_PIN, currentBuzzerFreq);
+          putText(defaultMessage);
+        }
       }
     }
-  }
 
-  lastButtonState = currentState;
+    lastButtonState = currentState;
+  }
 }
 
 void putText(const char* text) {
