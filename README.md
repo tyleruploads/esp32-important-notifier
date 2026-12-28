@@ -28,7 +28,7 @@ ntpServer=pool.ntp.org
 
 ## Getting to the Website
 
-1, Ensure that your device and the ESP32 Important Notifier are on the same WiFi network
+1. Ensure that your device and the ESP32 Important Notifier are on the same WiFi network
 2. Connect the ESP32 Important Notifier to your computer, and monitor the serial console as it turns on
 3. Put the IP address you find in the serial console into your browser, and make sure you include `http://` (and not `https://`)
 
