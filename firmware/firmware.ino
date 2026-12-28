@@ -1,4 +1,7 @@
 #include <WiFi.h>
+#include <string>
+#include <map>
+#include <cctype>
 #include <Wire.h>
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
@@ -16,8 +19,6 @@ struct RGB {
   uint8_t green;
   uint8_t blue;
 };
-
-#include "config.inc"
 
 AsyncWebServer server(80);
 
@@ -58,10 +59,53 @@ String currentMessage = "";
 bool messagePending = false;
 String pendingMessage = "";
 
+std::map<std::string, std::string> config;
+
 void setColor(RGB c) {
   analogWrite(RED_PIN, 255 - c.red);
   analogWrite(GREEN_PIN, 255 - c.green);
   analogWrite(BLUE_PIN, 255 - c.blue);
+}
+
+std::map<std::string, std::string> getConfigMap() {
+  File file = LittleFS.open("/config.cfg", "r");
+  if (!file || file.isDirectory()) {
+    Serial.println("Failed to open config.cfg in LittleFS, which contains WiFi and time syncronization information");
+    return {};
+  }
+
+  std::string content = file.readString().c_str();
+  std::map<std::string, std::string> config;
+
+  char* cLine = strtok(content.data(), "\n");
+  while (cLine != nullptr) {
+    std::string line(cLine);
+
+    if (line.empty() || line == "\r" || !std::isalpha(static_cast<unsigned char>(line[0]))) {
+      cLine = strtok(NULL, "\n");
+      continue;
+    }
+
+    std::erase(line, '\r');
+
+    size_t sep = line.find('=');
+    if (sep == std::string::npos) {
+      Serial.println("A line in the configuration file does not include the '=' seperator");
+      cLine = strtok(NULL, "\n");
+      continue;
+    };
+
+    config.insert({line.substr(0, sep), line.substr(sep + 1)});
+
+    cLine = strtok(NULL, "\n");
+    continue;
+  }
+
+  if (!config.contains("ssid") || !config.contains("password") || !config.contains("tzInfo") || !config.contains("ntpServer")) {
+    Serial.println("The configuration file is missing one or many of the following keys: 'ssid', 'password', 'tzInfo', 'ntpServer'");
+  }
+
+  return config;
 }
 
 void setup() {
@@ -93,7 +137,9 @@ void setup() {
   Serial.println("LittleFS Mounted");
   Serial.println(LittleFS.exists("/index.html") ? "/index.html found" : "/index.html missing");
 
-  WiFi.begin(ssid, password);
+  config = getConfigMap();
+
+  WiFi.begin(config["ssid"].c_str(), config["password"].c_str());
   WiFi.setSleep(false);
   while (WiFi.status() != WL_CONNECTED) {
     delay(1000);
@@ -102,7 +148,7 @@ void setup() {
 
   Serial.println(WiFi.localIP());
 
-  configTzTime(tzInfo, ntpServer);
+  configTzTime(config["tzInfo"].c_str(), config["ntpServer"].c_str());
 
   struct tm timeinfo;
   while (!getLocalTime(&timeinfo)) {
