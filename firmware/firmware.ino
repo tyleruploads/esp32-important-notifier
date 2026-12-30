@@ -64,7 +64,7 @@ std::map<std::string, std::string> config;
 
 int wifiDisconnectCode = 0;
 const char* wifiDisconnectText = "";
-int wifiDisconnectMs = 2147483647;
+int wifiDisconnectMs = 0;
 
 bool setupFailed = false;
 std::string setupFailMessage = "";
@@ -137,7 +137,7 @@ void onWifiDisconnect(WiFiEvent_t event, WiFiEventInfo_t information) {
 void onWifiReconnect(WiFiEvent_t, WiFiEventInfo_t) {
   wifiDisconnectCode = 0;
   wifiDisconnectText = 0;
-  wifiDisconnectMs = 2147483647;
+  wifiDisconnectMs = 0;
 }
 
 void setColor(RGB c) {
