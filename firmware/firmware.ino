@@ -11,6 +11,8 @@
 
 #include "pins.h"
 
+#define VERSION "1.0.0"
+
 // Full-buffer 128x64 I2C constructor
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
 
@@ -114,6 +116,8 @@ std::map<std::string, std::string> getConfigMap() {
 
 void setup() {
   Serial.begin(115200);
+
+  Serial.println("esp32-important-notifier v" VERSION);
 
   pinMode(RED_PIN, OUTPUT);
   pinMode(GREEN_PIN, OUTPUT);
