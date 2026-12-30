@@ -5,26 +5,36 @@ The ESP32 Important Notifier is a device that sits on your desk that can have it
 ESP32 Carrier Board Schematic:
 ![Schematic](docs/schematic.svg)
 
-## How To Set Up
+## Setup
 
-1. Assemble the device using [this schematic](docs/schematic.svg). It should use an ESP32 Dev Module, specifically with 30 pins. The tested example is on the ESP32-D0WD-V3 Carrier Board.
-2. Create a file at `/firmware/data/config.cfg`, and insert this template into it:
+**Prerequisites:**
+* [esptool](https://github.com/espressif/esptool) and [mklittlefs](https://github.com/earlephilhower/mklittlefs) installed
+* Your local POSIX timezone string (you can get it [here](https://www.circuits-diy.com/tools/posix-time-zone-string-generator))
+
+1. Clone the repository onto your computer
+2. Assemble the device using [this schematic](docs/schematic.svg). It should use an ESP32 Dev Module, specifically with 30 pins. The tested example is on the ESP32-D0WD-V3 Carrier Board.
+3. Connect the device to your computer using a Micro USB cable that carries data, and make sure you have serial port permissions
+4. Make a new file at `/firmware/data/config.cfg`, and insert this template into it:
 ```ini
 // The WiFi Network must not be only 5GHz. It must support 2.4GHz.
-// If there is an issue with the WiFi, you won't know
 ssid=WiFi Name
 password=WiFi Password
 
-
-// These help the device syncronize the time to display a clock when it is idle
+// These help the device synchronize the time to display a clock when it is idle
 // You can leave these defaults, or change them to conform with your locale better
-// This default is for the US Eastern Timezone, which works for most of the US and some of Canada
+// tzInfo defaults to American New York Time (replace with your local POSIX timezone string)
 tzInfo=EST5EDT,M3.2.0,M11.1.0
 ntpServer=pool.ntp.org
 ```
-3. Flash the firmware onto the device using the Arduino IDE. The sketch is at `/firmware`.
-4. Flash the LittleFS onto the device. The data is located at `/firmware/data`. It stores the code for the web server.
-5. It is now all complete!
+5. Build the packaged LittleFS with this command:
+```bash
+mklittlefs -c ./firmware/data -b 4096 -p 256 -s 0x160000 littlefs.bin
+```
+6. Flash the newest [esp32-important-notifier firmware](https://github.com/tyleruploads/esp32-important-notifier/releases/latest/download/firmware.ino.merged.bin) and the packaged LittleFS onto the device with [esptool](https://github.com/espressif/esptool) at offsets 0x0 and 0x290000, using this command:
+```bash
+esptool --chip esp32 --port <PORT> --baud 921600 write-flash 0x0 firmware.ino.merged.bin
+esptool --chip esp32 --port <PORT> --baud 921600 write-flash 0x290000 littlefs.bin
+```
 
 ## Getting to the Website
 
