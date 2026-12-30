@@ -116,27 +116,22 @@ std::map<std::string, std::string> getConfigMap() {
 
 void setup() {
   Serial.begin(115200);
+  delay(100);
 
   Serial.println("ESP32 Important Notifier v" VERSION);
 
+  // The red, green, and blue pins all correspond to one RGB LED
+  // Because it is Common Anode RGB LED, HIGH equals 0V, not LOW
   pinMode(RED_PIN, OUTPUT);
   pinMode(GREEN_PIN, OUTPUT);
   pinMode(BLUE_PIN, OUTPUT);
+  digitalWrite(RED_PIN, HIGH);
+  digitalWrite(GREEN_PIN, HIGH);
+  digitalWrite(BLUE_PIN, HIGH);
+
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   pinMode(PASSIVE_BUZZER_PIN, OUTPUT);
-
-  Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);  // SDA = 33, SCL = 32
-  Wire.setClock(100000);
-  u8g2.begin();
-  u8g2.setContrast(255);
-  u8g2.setFontPosTop();
-
-  putText(defaultMessage);
-
-  tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
-  currentBuzzerFreq = desiredBuzzerFreq;
-
-  setColor(currentColor);
+  digitalWrite(PASSIVE_BUZZER_PIN, LOW);
 
   if (!LittleFS.begin(true)) {
     Serial.println("LittleFS mount failed");
@@ -146,11 +141,13 @@ void setup() {
   Serial.println(LittleFS.exists("/index.html") ? "/index.html found" : "/index.html missing");
 
   config = getConfigMap();
+  delay(100);
 
+  WiFi.mode(WIFI_STA);
   WiFi.begin(config["ssid"].c_str(), config["password"].c_str());
   WiFi.setSleep(false);
   while (WiFi.status() != WL_CONNECTED) {
-    delay(1000);
+    delay(500);
     Serial.println("Connecting to WiFi...");
   }
 
@@ -163,6 +160,21 @@ void setup() {
     Serial.println("Waiting for NTP time syncronization to complete");
     delay(500);
   }
+  delay(100);
+
+  Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);  // SDA = 33, SCL = 32
+  Wire.setClock(100000);
+  u8g2.begin();
+  u8g2.setContrast(180);
+  u8g2.setFontPosTop();
+  putText(defaultMessage);
+  delay(50);
+
+  setColor(currentColor);
+  delay(50);
+
+  tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
+  currentBuzzerFreq = desiredBuzzerFreq;
 
   server.on("/buzzer", HTTP_GET, [](AsyncWebServerRequest* request) {
     if (!request->hasParam("on") && !request->hasParam("freq-hz")) {
