@@ -51,5 +51,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            ./build/*.bin
+            ./build/firmware.ino.merged.bin
           generate_release_notes: true
