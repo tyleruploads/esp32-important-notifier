@@ -37,8 +37,8 @@ ntpServer=pool.ntp.org
 ### WiFi Issue
 
 1. Ensure that the WiFi network supports 2.4GHz connections
-2. Ensure that the SSID provided at `/firmware/config.inc` perfectly matches your WiFi name
-3. Ensure that the password provided at `/firmware/config.inc` perfectly matches your WiFi password
+2. Ensure that the SSID provided at `/firmware/data/config.cfg` perfectly matches your WiFi name
+3. Ensure that the password provided at `/firmware/data/config.cfg` perfectly matches your WiFi password
 4. Ensure that the device is not out of range of the WiFi network
 5. Ensure that the device is not being blocked by your router's configuration or rules
 
@@ -61,8 +61,8 @@ ntpServer=pool.ntp.org
 ### The Clock is Wrong or Missing
 
 1. Ensure that the device has been able to establish a WiFi connection
-2. Ensure that the NTP server provided at `/firmware/config.inc` is reachable
-3. Ensure that the timezone information provided at `/firmware/config.inc` is a valid POSIX timezone string
+2. Ensure that the NTP server provided at `/firmware/data/config.cfg` is reachable
+3. Ensure that the timezone information provided at `/firmware/data/config.cfg` is a valid POSIX timezone string
 
 ### The LED is Not Working
 
