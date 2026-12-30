@@ -52,7 +52,7 @@ bool buttonWasPressed = false;
 const unsigned long BUTTON_DEBOUNCE_MS = 50;
 unsigned long lastButtonDebounceMs = 0;
 
-const char* defaultMessage = "ESP32 Important Notifier";
+const char* defaultMessage = "ESP32 Important Notifier v" VERSION;
 const String defaultMessageString = String(defaultMessage);
 
 String currentMessage = "";
@@ -117,7 +117,7 @@ std::map<std::string, std::string> getConfigMap() {
 void setup() {
   Serial.begin(115200);
 
-  Serial.println("esp32-important-notifier v" VERSION);
+  Serial.println("ESP32 Important Notifier v" VERSION);
 
   pinMode(RED_PIN, OUTPUT);
   pinMode(GREEN_PIN, OUTPUT);
