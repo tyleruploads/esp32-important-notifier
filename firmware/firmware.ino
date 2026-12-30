@@ -62,8 +62,83 @@ String pendingMessage = "";
 
 std::map<std::string, std::string> config;
 
+int wifiDisconnectCode = 0;
+const char* wifiDisconnectText = "";
+int wifiDisconnectMs = 2147483647;
+
 bool setupFailed = false;
 std::string setupFailMessage = "";
+
+void onWifiDisconnect(WiFiEvent_t event, WiFiEventInfo_t information) {
+  const int tempWifiDisconnectCode =
+      information.wifi_sta_disconnected.reason;  // Temporary because some shouldn't trigger it
+
+  switch (tempWifiDisconnectCode) {
+    case 201:
+      wifiDisconnectText = "SSID not found";
+      break;
+
+    case 202:
+    case 15:
+    case 204:
+      wifiDisconnectText = "Incorrect password";
+      break;
+
+    case 200:
+      wifiDisconnectText = "Lost signal";
+      break;
+
+    case 210:
+      wifiDisconnectText = "Security mismatch";
+      break;
+
+    case 203:
+      wifiDisconnectText = "Association rejected";
+      break;
+
+    case 2:
+      wifiDisconnectText = "Authentication timeout";
+      break;
+
+    case 1:
+      wifiDisconnectText = "General connection failure (unspecified)";
+      break;
+
+    case 205:
+      wifiDisconnectText = "General connection failure";
+      break;
+
+    case 5:
+      wifiDisconnectText = "Router is full";
+      break;
+
+    case 14:
+      wifiDisconnectText = "Encryption / integrity mismatch";
+      break;
+
+    case 3:
+    case 8:
+    case 12:
+    case 36:
+    case 206:
+    case 207:
+      // Not an error
+      return;
+
+    default:
+      wifiDisconnectText = WiFi.disconnectReasonName((wifi_err_reason_t)tempWifiDisconnectCode);
+      break;
+  }
+
+  wifiDisconnectMs = millis();
+  wifiDisconnectCode = tempWifiDisconnectCode;
+}
+
+void onWifiReconnect(WiFiEvent_t, WiFiEventInfo_t) {
+  wifiDisconnectCode = 0;
+  wifiDisconnectText = 0;
+  wifiDisconnectMs = 2147483647;
+}
 
 void setColor(RGB c) {
   analogWrite(RED_PIN, 255 - c.red);
@@ -181,12 +256,22 @@ void setup() {
   }
   delay(100);
 
+  WiFi.onEvent(onWifiDisconnect, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  WiFi.onEvent(onWifiReconnect, ARDUINO_EVENT_WIFI_STA_CONNECTED);
   WiFi.mode(WIFI_STA);
   WiFi.begin(config["ssid"].c_str(), config["password"].c_str());
   WiFi.setSleep(false);
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.println("Connecting to WiFi...");
+
+    if (wifiDisconnectCode && ((millis() - wifiDisconnectMs) > 2000)) {
+      WiFi.disconnect(true);
+      setupFailed = true;
+      setupFailMessage =
+          "WiFi disconnect code " + std::to_string(wifiDisconnectCode) + ": " + wifiDisconnectText;
+      return;
+    }
   }
 
   Serial.println(WiFi.localIP());
