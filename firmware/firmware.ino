@@ -8,6 +8,7 @@
 #include <cctype>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "pins.h"
 
@@ -61,10 +62,36 @@ String pendingMessage = "";
 
 std::map<std::string, std::string> config;
 
+bool setupFailed = false;
+std::string setupFailMessage = "";
+
 void setColor(RGB c) {
   analogWrite(RED_PIN, 255 - c.red);
   analogWrite(GREEN_PIN, 255 - c.green);
   analogWrite(BLUE_PIN, 255 - c.blue);
+}
+
+std::string getMissingConfigKeysMsg(const std::map<std::string, std::string>& config) {
+  const char* required[] = {"ssid", "password", "tzInfo", "ntpServer"};
+  const char* missing[4];
+  size_t missingCount = 0;
+
+  for (const char* key : required) {
+    if (config.find(key) == config.end()) {
+      missing[missingCount++] = key;
+    }
+  }
+
+  std::string msg = "";
+
+  if (missingCount > 0) {
+    msg = std::string("Missing config key") + (missingCount == 1 ? "" : "s") + ": ";
+    for (size_t i = 0; i < missingCount; i++) {
+      msg += std::string(i ? ", " : "") + "'" + missing[i] + "'";
+    }
+  }
+
+  return msg;
 }
 
 std::map<std::string, std::string> getConfigMap() {
@@ -104,11 +131,9 @@ std::map<std::string, std::string> getConfigMap() {
     cLine = strtok(NULL, "\n");
   }
 
-  if (!parseConfig.contains("ssid") || !parseConfig.contains("password") ||
-      !parseConfig.contains("tzInfo") || !parseConfig.contains("ntpServer")) {
-    Serial.println(
-        "The configuration file is missing one or many of the following keys: 'ssid', 'password', "
-        "'tzInfo', 'ntpServer'");
+  const std::string missingKeysMsg = getMissingConfigKeysMsg(parseConfig);
+  if (!missingKeysMsg.empty()) {
+    Serial.println(missingKeysMsg.c_str());
   }
 
   return parseConfig;
@@ -134,13 +159,26 @@ void setup() {
   digitalWrite(PASSIVE_BUZZER_PIN, LOW);
 
   if (!LittleFS.begin(true)) {
-    Serial.println("LittleFS mount failed");
+    setupFailed = true;
+    setupFailMessage = "LittleFS mount failed";
     return;
   }
   Serial.println("LittleFS Mounted");
-  Serial.println(LittleFS.exists("/index.html") ? "/index.html found" : "/index.html missing");
+  const bool indexExists = LittleFS.exists("/index.html");
+  Serial.println(indexExists ? "/index.html found" : "/index.html missing");
+  if (!indexExists) {
+    setupFailed = true;
+    setupFailMessage = "index.html in LittleFS does not exist";
+    return;
+  }
 
   config = getConfigMap();
+  const std::string missingKeysMsg = getMissingConfigKeysMsg(config);
+  if (!missingKeysMsg.empty()) {
+    setupFailed = true;
+    setupFailMessage = missingKeysMsg;
+    return;
+  }
   delay(100);
 
   WiFi.mode(WIFI_STA);
@@ -169,6 +207,12 @@ void setup() {
   u8g2.setFontPosTop();
   putText(defaultMessage);
   delay(50);
+
+  if (config.empty()) {
+    setupFailed = true;
+    setupFailMessage = "Missing config.cfg in LittleFS";
+    return;
+  }
 
   setColor(currentColor);
   delay(50);
@@ -461,7 +505,7 @@ void handleInputButton() {
 
 void putText(const char* text) {
   u8g2.clearBuffer();
-  u8g2.setFont(u8g2_font_helvB12_tr);
+  u8g2.setFont(u8g2_font_helvB10_tr);
 
   int x = 0;
   int y = 0;
@@ -497,6 +541,32 @@ void putText(const char* text) {
 }
 
 void loop() {
+  if (setupFailed) {
+    Serial.print("[SETUP FAIL] ");
+    Serial.println((!setupFailMessage.empty() ? setupFailMessage : "Message missing").c_str());
+    Serial.print(
+        "Because of the setup fail, an infinite loop will begin to halt the execution of this "
+        "firmware. The message provided was: ");
+    Serial.println((!setupFailMessage.empty() ? setupFailMessage : "(not provided)").c_str());
+
+    Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);  // SDA = 33, SCL = 32
+    Wire.setClock(100000);
+    u8g2.begin();
+    u8g2.setContrast(180);
+    u8g2.setFontPosTop();
+
+    setColor(currentColor);  // Red
+
+    putText(setupFailMessage.c_str());
+
+    tone(PASSIVE_BUZZER_PIN, desiredBuzzerFreq);
+    currentBuzzerFreq = desiredBuzzerFreq;
+
+    while (true) {
+      delay(1000);
+    }
+  }
+
   handleAlertTiming();
   handleInputButton();
   updateClock();
